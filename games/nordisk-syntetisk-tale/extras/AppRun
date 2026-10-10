@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+WINE="$HERE/usr/wine-ge/bin/wine"
+SERVER="$HERE/usr/wine-ge/bin/wineserver"
+STATE="${NST_APPIMAGE_STATE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/nordisk-syntetisk-tale-appimage}"
+if [[ "${1:-}" == --check ]]; then
+    [[ -x "$WINE" && -x "$SERVER" && -f "$HERE/game/prefix/system.reg" ]]
+    [[ -e /lib/ld-linux.so.2 ]] || { printf 'Missing host 32-bit glibc loader /lib/ld-linux.so.2\n' >&2; exit 1; }
+    "$WINE" --version
+    printf 'Bundle basics OK; graphics, clipboard and speech are not tested by --check.\n'
+    exit 0
+fi
+mkdir -p -- "$STATE"
+STATE="$(cd -- "$STATE" && pwd)"
+exec 9>"$STATE/.launch.lock"
+flock -n 9 || { printf 'NST is already running with this state directory.\n' >&2; exit 1; }
+export WINEPREFIX="$STATE/prefix" WINEARCH=win32
+export WINEDLLOVERRIDES='msi,msihnd,msimsg=n;mscoree,mshtml=' WINEDEBUG="${NST_WINEDEBUG:--all}"
+if [[ ! -f "$WINEPREFIX/.nst-seeded" ]]; then
+    [[ ! -e "$WINEPREFIX" ]] || { printf 'Incomplete prefix; preserve it and choose a new NST_APPIMAGE_STATE_DIR.\n' >&2; exit 1; }
+    temp="$(mktemp -d "$STATE/.seed.XXXXXXXX")"
+    cp -a "$HERE/game/prefix/." "$temp/"
+    chmod -R u+rwX "$temp"
+    touch "$temp/.nst-seeded"
+    mv -- "$temp" "$WINEPREFIX"
+fi
+ln -sfnT ../drive_c "$WINEPREFIX/dosdevices/c:"
+ln -sfnT / "$WINEPREFIX/dosdevices/z:"
+cleanup() {
+    "$SERVER" -k 9>&- >/dev/null 2>&1 || true
+    timeout 15 "$SERVER" -w 9>&- >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+cd -- "$WINEPREFIX/drive_c/Program Files/NST/ReadIT"
+set +e
+"$WINE" ./ReadIT-clipboard.exe "$@" 9>&- >"$STATE/readit.log" 2>&1
+result=$?
+"$SERVER" -w 9>&-
+exit "$result"

@@ -47,6 +47,6 @@ python games/star-wars-yoda-stories/test_launch.py
 - Alle 82 originale spilfiler uden for `Yoda/Install` er byte-identiske med den færdige ISO.
 - Spillet viser Luke i skoven og inventory på Linux; brugeren bekræfter: **“spillet starter perfekt”** fra den færdige launcher.
 - Bevægelse, lyd, gem/hent og en fuld mission afventer brugerbekræftelse. Ingen påstand om fuldt verificeret gameplay.
-- AppImage er ikke bygget.
+- Privat CD-fri AppImage er bygget med bundlet Wine; frisk start visuelt verificeret. Se [APPIMAGE.md](APPIMAGE.md) for fil, checksum og resterende tests.
 
 Se [notes.md](notes.md) for runner, hashes og begrænsninger.

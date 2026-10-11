@@ -20,4 +20,4 @@ verification:
   original_installation: true
   startup: user-confirmed
   movement_audio_save_load: not-separately-verified
-  appimage: not-built
+  appimage: built-fresh-start-visually-verified

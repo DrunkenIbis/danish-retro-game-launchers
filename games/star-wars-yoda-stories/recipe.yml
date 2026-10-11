@@ -1,0 +1,23 @@
+id: star-wars-yoda-stories
+title: 'Star Wars: Yoda Stories'
+year: 1997
+platform: windows
+runner: wine
+status: user-confirmed-startup
+source:
+  url: https://archive.org/download/yoda_20220125/YODA.iso
+  filename: YODA.iso
+  sha256: 864e7e34c277021cd67ed1f1615e5562ba06ec92d9b4c16f0783d6017597b2b2
+wine:
+  distribution: lutris-GE-Proton7-43-x86_64
+  reported_version: wine-5.12-15762-ge9a47cbabb9 (Staging)
+  architecture: win32
+  windows_mode: runner-default-windows-10
+scripts:
+  install: install.sh
+  launch: launch.sh
+verification:
+  original_installation: true
+  startup: user-confirmed
+  movement_audio_save_load: not-separately-verified
+  appimage: not-built

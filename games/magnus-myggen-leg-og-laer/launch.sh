@@ -7,22 +7,25 @@ GAME_ID="magnus-myggen-leg-og-laer"
 SOURCE_BASE="${RETRO_GAME_SOURCE_DIR:-$REPO_ROOT/local/sources}"
 RUNTIME_BASE="${RETRO_GAME_RUNTIME_DIR:-$REPO_ROOT/local/runtime}"
 SOURCE_DIR="${MM1_SOURCE_DIR:-$SOURCE_BASE/$GAME_ID}"
-RUNTIME_DIR="${MM1_RUNTIME_DIR:-$RUNTIME_BASE/$GAME_ID}"
+RUNTIME_DIR="${MM1_RUNTIME_DIR:-$RUNTIME_BASE/${GAME_ID}-allocation-v1}"
 ISO_PATH="${MM1_ISO_PATH:-$SOURCE_DIR/Magnus-Myggen-Leg-og-Laer.iso}"
 CD_DIR="${MM1_CD_DIR:-$RUNTIME_DIR/cdrom}"
 LOOP_DEVICE=""
-USE_LOOP_CDROM="${MM1_USE_LOOP_CDROM:-1}"
+USE_LOOP_CDROM="${MM1_USE_LOOP_CDROM:-0}"
 PREFIX="${WINEPREFIX:-${MM1_WINEPREFIX:-$RUNTIME_DIR/wineprefix32}}"
 WINE_BIN="${MM1_WINE_BIN:-}"
 CD_DRIVE="${MM1_CD_DRIVE:-d}"
 DESKTOP_SIZE="${MM1_DESKTOP_SIZE:-640x480}"
 DESKTOP_NAME="${MM1_DESKTOP_NAME:-MagnusMyggenLegOgLaer}"
 CENTER_WINDOW="${MM1_CENTER_WINDOW:-1}"
-SAVE_DIR="${MM1_SAVE_DIR:-$PREFIX/drive_c/MAGNUS}"
-INSTALL_DIR="${MM1_INSTALL_DIR:-$PREFIX/drive_c/MAGNUS}"
+SAVE_DIR="${MM1_SAVE_DIR:-$PREFIX/drive_c/MM1}"
+INSTALL_DIR="${MM1_INSTALL_DIR:-$PREFIX/drive_c/MM1}"
 WINVER="${MM1_WINVER:-win98}"
 MODE="${MM1_MODE:-game}"   # game (= patched installed copy), cdgame (= direct CD diagnostic), setup, stavedit, vfwsetup
 EXE_HEAP="${MM1_EXE_HEAP:-0x2400}"
+export MM1_EXE_HEAP="$EXE_HEAP"
+PREPARE_ONLY="${MM1_PREPARE_ONLY:-0}"
+[[ "${1:-}" != --prepare-only ]] || PREPARE_ONLY=1
 DRY_RUN="${MM1_DRY_RUN:-0}"
 NO_VIRTUAL_DESKTOP="${MM1_NO_VIRTUAL_DESKTOP:-1}"
 LOCK_FILE="${MM1_LOCK_FILE:-$RUNTIME_DIR/.mm1-launch.lock}"
@@ -110,8 +113,7 @@ prepare_prefix() {
   fi
   [[ -f "$PREFIX/system.reg" ]] || fatal "Wine-prefix blev ikke initialiseret korrekt: $PREFIX"
   prepare_installed_copy
-  # MMSYS.DLL hotpatch er fjernet: patchen blokerer Win16 memory allocation
-  # og spillet virker stabilt via C:\MAGNUS\MAGNUS.EXE med MAGNUS.EXE heap-fix.
+  # Preserve original MMSYS.DLL; the experimental fix is in MAGNUS.EXE only.
   mkdir -p "$PREFIX/dosdevices"
   rm -f "$PREFIX/dosdevices/${CD_DRIVE}:"
   ln -sfn "$CD_DIR" "$PREFIX/dosdevices/${CD_DRIVE}:"
@@ -123,7 +125,9 @@ prepare_prefix() {
     ln -s "$LOOP_DEVICE" "$PREFIX/dosdevices/${CD_DRIVE}::"
   fi
   "$wine" reg add 'HKCU\Software\Wine' /v Version /d "$WINVER" /f >/dev/null 2>&1 || true
-  "$wine" reg add 'HKCU\Software\Wine\Drives' /v "${CD_DRIVE}:" /d cdrom /f >/dev/null 2>&1 || true
+  "$wine" reg add 'HKCU\Software\Wine\Drives' /v "${CD_DRIVE}:" /d cdrom /f >/dev/null
+  # Wine's mount manager reads the machine-wide drive type, not only HKCU.
+  "$wine" reg add 'HKLM\Software\Wine\Drives' /v "${CD_DRIVE}:" /d cdrom /f >/dev/null
   repair_mci_avi_registration "$wine"
   write_wine_ini_files
   write_magnus_ini
@@ -131,7 +135,7 @@ prepare_prefix() {
 
 prepare_installed_copy() {
   if [[ ! -f "$INSTALL_DIR/MAGNUS.EXE" ]]; then
-    log "Opretter manuel installeret kopi i C:\\MAGNUS"
+    log "Opretter manuel installeret kopi i $INSTALL_DIR"
     mkdir -p "$INSTALL_DIR"
     # Copy the Win16 runtime pieces locally, like the original installer would.
     # Large media/resources may still be read from the real CD-ROM D:.
@@ -140,42 +144,7 @@ prepare_installed_copy() {
   fi
   [[ -f "$INSTALL_DIR/MAGNUS.EXE" ]] || fatal "Kunne ikke oprette installeret kopi: $INSTALL_DIR/MAGNUS.EXE"
   chmod -R u+rwX "$INSTALL_DIR"
-  patch_magnus_exe_heap
-}
-
-patch_magnus_exe_heap() {
-  # MAGNUS.EXE er en Win16 NE-binær som Macromedia Director 4 runtime.
-  # NE-headeren har flags ved +0x0c og initial heap ved +0x10.
-  # VIGTIGT: +0x0c må ikke patches; det gør GUI EXE'en til en DLL og Wine
-  # ender med blank Explorer/"Bad EXE format". Den oprindelige heap ved +0x10
-  # er 0x0100, hvilket er for lille til Director 4's DXR/resource loading.
-  # Fix: Sæt initial heap konservativt. 0x8000/0xb000 kan give
-  # "OPTLOAD -- Error loading module" på Wine 11, mens 0x2400 starter og
-  # overlever ESC-skip testen uden page fault.
-  local target="$INSTALL_DIR/MAGNUS.EXE"
-  [[ -f "$target" ]] || return 0
-  python3 - "$target" <<'PY'
-from pathlib import Path
-import os, struct, sys
-
-p = Path(sys.argv[1])
-data = bytearray(p.read_bytes())
-ne_off = struct.unpack_from('<H', data, 0x3c)[0]
-if data[ne_off:ne_off+2] != b'NE':
-    sys.exit(0)
-target_heap = int(os.environ.get('MM1_EXE_HEAP', '0x8000'), 0)
-if target_heap <= 0:
-    sys.exit(0)
-# NE header layout: +0x0c is FLAGS, +0x10 is initial local heap size.
-# Do NOT write +0x0c: that turns this GUI EXE into a DLL and Wine shows
-# "Bad EXE format" / blank Explorer desktop.
-heap_off = ne_off + 0x10
-current = struct.unpack_from('<H', data, heap_off)[0]
-if current != target_heap:
-    struct.pack_into('<H', data, heap_off, target_heap)
-    p.write_bytes(bytes(data))
-    print(f"[MM1] MAGNUS.EXE init_heap: 0x{current:04x} -> 0x{target_heap:04x}")
-PY
+  python3 "$SCRIPT_DIR/extras/prepare_exe.py" "$INSTALL_DIR/MAGNUS.EXE"
 }
 
 write_wine_ini_files() {
@@ -218,47 +187,34 @@ repair_mci_avi_registration() {
 }
 
 write_magnus_ini() {
-  # This title's CD-check consults MAGNUS.INI and expects the original media
-  # drive there. When the bundled AppImage launches the installed copy from C:,
-  # writing PATH=C:\MAGNUS makes the game look for the original CD in C: and it
-  # shows the classic "den originale CD sidde i drev C:" dialog. Keep the
-  # global MAGNUS.INI pointed at the real CD drive, but also drop a local copy
-  # inside C:\MAGNUS for the installed tree itself.
-  local cd_win="${CD_DRIVE^^}"
-  mkdir -p "$SAVE_DIR"
+  # Match the original installer: Path is the writable install directory;
+  # LINGO.INI independently supplies the CD drive to the Director scripts.
+  local win_install
+  win_install="$(installed_windows_path)"
+  mkdir -p "$SAVE_DIR" "$INSTALL_DIR" "$PREFIX/drive_c/windows"
   local ini
-  for ini in "$PREFIX/drive_c/windows/MAGNUS.INI" "$PREFIX/drive_c/MAGNUS.INI"; do
-    mkdir -p "$(dirname "$ini")"
-    cat > "$ini" <<EOF
-[MAGNUS]
-PATH=$cd_win
-Path=$cd_win
-CDDrv=${CD_DRIVE^^}
-CDDrive=${CD_DRIVE^^}
-EOF
+  for ini in "$PREFIX/drive_c/windows/MAGNUS.INI" "$PREFIX/drive_c/MAGNUS.INI" "$INSTALL_DIR/MAGNUS.INI"; do
+    printf '[MAGNUS]\r\nPath=%s\r\n' "$win_install" > "$ini"
   done
-  mkdir -p "$INSTALL_DIR"
-  cat > "$INSTALL_DIR/MAGNUS.INI" <<EOF
-[MAGNUS]
-PATH=$cd_win
-Path=$cd_win
-CDDrv=${CD_DRIVE^^}
-CDDrive=${CD_DRIVE^^}
-EOF
-  if [[ -w "$CD_DIR" ]]; then
-    cat > "$CD_DIR/MAGNUS.INI" <<EOF
-[MAGNUS]
-PATH=$cd_win
-Path=$cd_win
-CDDrv=${CD_DRIVE^^}
-CDDrive=${CD_DRIVE^^}
-EOF
-  fi
+  printf 'on startup\r\n  global gCDDrive\r\n  set gCDDrive = "%s"\r\n  openxlib "fileio"\r\nend startup\r\n' "${CD_DRIVE^^}" > "$INSTALL_DIR/LINGO.INI"
+}
+
+installed_windows_path() {
+  python3 - "$PREFIX" "$INSTALL_DIR" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1]).resolve() / 'drive_c'
+try:
+    relative = Path(sys.argv[2]).resolve().relative_to(root)
+except ValueError:
+    raise SystemExit('MM1_INSTALL_DIR must be inside PREFIX/drive_c')
+print('C:\\' + str(relative).replace('/', '\\'))
+PY
 }
 
 select_exe() {
   case "$MODE" in
-    game|installed) printf 'C:\\\\MAGNUS\\\\MAGNUS.EXE\n' ;;
+    game|installed) printf '%s\\MAGNUS.EXE\n' "$(installed_windows_path)" ;;
     cdgame) printf '%s:\\\\MAGNUS.EXE\n' "${CD_DRIVE^^}" ;;
     setup) printf '%s:\\\\SETUP.EXE\n' "${CD_DRIVE^^}" ;;
     stavedit) printf '%s:\\\\STAVEDIT.EXE\n' "${CD_DRIVE^^}" ;;
@@ -382,24 +338,41 @@ main() {
   fi
   acquire_launch_lock
   prepare_disc
-  prepare_prefix "$wine"
+  if [[ "${MM1_FONT_SCOPE:-1}" == 1 ]]; then
+    need_cmd fc-match
+    FONTCONFIG_FILE="$(python3 "$SCRIPT_DIR/extras/prepare_fonts.py" "$RUNTIME_DIR")"
+    export FONTCONFIG_FILE
+  fi
+  # Keep the lock in this shell, not in persistent Wine helper processes.
+  prepare_prefix "$wine" 9>&-
+  # Reload drive-type mappings before the Win16 program starts.
+  local wine_path wine_server
+  wine_path="$(command -v "$wine")"
+  wine_server="$(dirname "$wine_path")/wineserver"
+  [[ -x "$wine_server" ]] || fatal "Mangler wineserver ved siden af $wine_path"
+  WINEPREFIX="$PREFIX" "$wine_server" -k 9>&- || true
+  WINEPREFIX="$PREFIX" timeout 20 "$wine_server" -w 9>&-
+  if [[ "$PREPARE_ONLY" == 1 ]]; then
+    log "Prepared installed tree: $INSTALL_DIR (no game launched)"
+    return 0
+  fi
   exe="$(select_exe)"
   export WINEDEBUG="${WINEDEBUG:--all}"
   log "Starter Magnus & Myggen: Leg og Lær ($exe)"
-  start_center_helper
-  cd "$CD_DIR"
+  start_center_helper 9>&-
+  case "$MODE" in game|installed) cd "$INSTALL_DIR" ;; *) cd "$CD_DIR" ;; esac
   if [[ "${NO_VIRTUAL_DESKTOP}" == "1" ]]; then
     log "Starter direkte via winevdm uden Wine Explorer virtual desktop (MM1_NO_VIRTUAL_DESKTOP=1)"
     # Win16 NE-programmer skal startes via winevdm. Direkte `wine C:\\...EXE`
     # kan give "Bad EXE format", og Wine Explorer virtual desktop kan give
     # blankt vindue/OPTLOAD/X11 BadWindow for dette Director 4-spil.
-    exec "$wine" 'C:\windows\system32\winevdm.exe' --app-name "$exe" "$exe"
+    "$wine" 'C:\windows\system32\winevdm.exe' --app-name "$exe" "$exe" 9>&-
   else
     # Brug "start /exec" som wrapper for at Wine venter på Win16 NE-processen.
     # Direkte "wine explorer /desktop=... exe" detacher Win16-applikationen og
     # returnerer EXIT:0 straks -- spillet kører aldrig til afslutning.
-    exec "$wine" start /exec \
-      explorer "/desktop=${DESKTOP_NAME},${DESKTOP_SIZE}" "$exe"
+    "$wine" start /exec \
+      explorer "/desktop=${DESKTOP_NAME},${DESKTOP_SIZE}" "$exe" 9>&-
   fi
 }
 

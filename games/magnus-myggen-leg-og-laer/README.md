@@ -1,67 +1,103 @@
 # Magnus & Myggen: Leg og Lær
 
-Status: launcher starts and survives intro-skip crash test; blocked later by CD-check dialog.  
-Runner: wine/winevdm
+Experimental ISO installer and Wine launcher. Supply your own original ISO;
+no game files, external `MAGNUS.DIR`, or downloaded replacement executable are required.
 
-This directory contains only the compatibility recipe. It does not contain the game.
+## Install and run
 
-## Bring your own game files
-
-Place your legally obtained game files in one of these locations:
-
-```text
-~/retro-game-files/magnus-myggen-leg-og-laer/
-# or
-local/sources/magnus-myggen-leg-og-laer/
-```
-
-See `recipe.yml` for expected metadata. Checksums still need to be filled in before publishing.
-
-## Install/import
-
-Put your ISO at:
-
-```text
-local/sources/magnus-myggen-leg-og-laer/Magnus-Myggen-Leg-og-Laer.iso
-```
-
-or import an original CD/DVD with:
+From the repository root:
 
 ```sh
-./games/magnus-myggen-leg-og-laer/install.sh --cd /dev/sr0 --no-launch
+./games/magnus-myggen-leg-og-laer/install.sh --existing --iso /path/to/your.iso --no-launch
+MM1_ISO_PATH=/path/to/your.iso ./games/magnus-myggen-leg-og-laer/launch.sh
 ```
 
-If you already have the ISO in the source folder:
+Without `--iso`, the source is
+`local/sources/magnus-myggen-leg-og-laer/Magnus-Myggen-Leg-og-Laer.iso`.
+The shared ISO installer remains in use, including `--existing`, `--iso`, and
+`--cd /dev/sr0`. No automatic media download is configured.
+
+For this game **`--no-launch` prepares the installed tree**, not just the ISO.
+`install.sh --prepare-only` is an alias for `--no-launch`.
+`launch.sh --prepare-only` (or `MM1_PREPARE_ONLY=1`) prepares an existing source
+without launching the game. Preparation still runs Wine initialization and
+registry commands, so it requires a usable Wine display/session.
+
+The new default runtime is
+`local/runtime/magnus-myggen-leg-og-laer-allocation-v1/`; the historical runtime
+is not reused. Explicit `MM1_RUNTIME_DIR`, `MM1_WINEPREFIX`, `WINEPREFIX`,
+`MM1_CD_DIR`, and `MM1_INSTALL_DIR` overrides can deliberately select other
+locations: avoid pointing these at an old working installation.
+
+Dependencies: Bash, Python 3, 7z, Wine with Win16 support and matching wineserver,
+coreutils (including timeout), fontconfig (`fc-match`) and Liberation Sans/Serif/Mono
+fonts (`liberation-fonts` on Fedora / `fonts-liberation` on Debian-family systems).
+The launcher copies these system fonts into its private runtime and sets a private
+FONTCONFIG_FILE **before the first Wine initialization**. Host fonts are not changed.
+`MM1_FONT_SCOPE=0` disables this, but glyph squares can return. Existing prefixes
+previously initialized with all host fonts are not automatically repaired.
+`MM1_WINE_BIN` selects the runner. The default install location is `C:\MM1`.
+The installed directory is the game's working directory; MAGNUS.INI points
+there and LINGO.INI independently sets `gCDDrive = "D"`. The ISO is extracted
+and mapped as D: by default; optional loop mounting is off by default.
+MMSYS.DLL remains original. MCI AVI registration and legacy Wine INIs are prepared.
+
+## Revision-locked experimental allocation fix
+
+`MM1_EXE_HEAP=0x2400` is explicitly exported. Other heap sizes are rejected by
+this revision-locked recipe. The helper validates the executable after preparing
+that NE heap value against SHA-256
+`65ce3dcc0b251f1ffc4f17b6ba8ee121fb32c8a970ed3a3b58778a67df057bb0`.
+It decodes the OPTLOADER segment and proves the three selected literal origins
+are unique before changing only file offsets `0x30d5d..0x30d5f` from `a3220f`
+to `909090`. The required final SHA-256 is
+`c3d4c7c7e13d2900c7668b6946bc8882fb36ad21f0ce3770e3b4ab6b27290a38`.
+
+`MAGNUS.EXE.original` preserves the private copy before heap/allocation edits.
+Rerunning preparation is idempotent and verifies that backup; unknown revisions,
+changed backups, linked executables and unsupported heap values fail closed.
+The ISO itself is never patched. No CD-check or licence bypass is included.
+
+## Evidence and limitations
+
+The actual installer was exercised from the original ISO with an empty runtime
+(`local/analysis/mm1-installer/iso-install-verification6/`). Installation completed,
+the bedroom appeared, and selecting A in ABC visibly produced A/a rather than
+squares. The original ISO hash remained unchanged. This test then **crashed on
+return from ABC**, with a visible Wine crash dialog and an unhandled read at
+FFFFFFFF / instruction 0000234C. Do not equate the harness exit0 (successful
+capture/cleanup) with game success. This installer is experimental, not a fully
+playable release. Color errors remain; sound, saving and normal quit are unverified.
+
+Fresh-prefix testing also found two issues hidden by the historical prefix:
+register D: as cdrom under **HKLM\\Software\\Wine\\Drives** as well as HKCU, and
+close the launch-lock descriptor in Wine helper processes so preparation does
+not falsely lock the subsequent launch. No CD check is patched or suppressed.
+The earlier cloned-prefix route could return/outside; that result does not
+establish the same behavior for the fresh installer. Historical notes describe
+older branches and should not be read as claims for this new default runtime.
+
+`MM1_MODE=cdgame` is an unpatched direct-CD diagnostic and can still crash.
+`MM1_DRY_RUN=1` prints configuration without preparing files.
+
+## Automated tests
+
+The tests use your private retained corpus, not redistributable game fixtures:
 
 ```sh
-./games/magnus-myggen-leg-og-laer/install.sh --existing --no-launch
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=games/magnus-myggen-leg-og-laer/extras \
+  python3 -m unittest test_patch test_prepare test_fonts -v
+bash -n games/magnus-myggen-leg-og-laer/launch.sh games/magnus-myggen-leg-og-laer/install.sh
 ```
 
-## Run
+Default corpus: `local/analysis/mm1-installer`; override with `MM1_TEST_CORPUS`
+and optionally `MM1_TEST_EXE`. Wrapper tests stub Wine and the ISO lister; they
+verify preparation, config, working directory, heap export and no-launch routing,
+not real Wine gameplay. Use these named test modules rather than broad discovery:
+older diagnostic scripts in extras execute experiments at import time.
 
-```sh
-./games/magnus-myggen-leg-og-laer/launch.sh
-```
+## AppImage / Lutris
 
-The launcher writes all extracted/runtime data under `local/runtime/magnus-myggen-leg-og-laer/`. It starts the private installed copy `C:\\MAGNUS\\MAGNUS.EXE` by default, maps the original CD as `D:`, repairs MCI AVI registration, writes the legacy `system.ini`/`win.ini` files found in the known-good prefix, and patches only the private installed `MAGNUS.EXE` NE init-heap field to `0x2400`. It deliberately does not patch `MMSYS.DLL`.
-
-`MM1_MODE=cdgame` is diagnostic only: direct `D:\\MAGNUS.EXE` can show the intro, but the unpatched CD executable still hits the Win16 `0xffffffff` page-fault crash after skipping/advancing the intro.
-
-Current blocker: the verified `MM1_MODE=game` path no longer hits the `0xffffffff` page fault or `OPTLOAD`, but after repeated Escape presses it reaches a CD-check dialog asking for the original CD / correct CD-ROM drive. Do not mark the title fully playable until that dialog is resolved with a legitimate CD-drive mapping fix.
-
-Useful modes:
-
-```sh
-MM1_MODE=game ./games/magnus-myggen-leg-og-laer/launch.sh      # default, patched installed-copy launch
-MM1_MODE=cdgame ./games/magnus-myggen-leg-og-laer/launch.sh    # diagnostic direct D:\\MAGNUS.EXE; can still crash
-MM1_EXE_HEAP=0x2400 ./games/magnus-myggen-leg-og-laer/launch.sh # default heap patch value
-MM1_DRY_RUN=1 ./games/magnus-myggen-leg-og-laer/launch.sh      # print resolved paths
-```
-
-## Lutris
-
-If `lutris.yml` exists, import it as a local Lutris install script/config. The wrapper remains the canonical entry point.
-
-## Reference links
-
-The recipe may include search/reference links only. Verify legal status and provide your own copy.
+The existing AppImage builder is historical and has stale input paths. It has
+not been migrated or validated for this allocation fix; do not promote a build
+as playable. The shell installer/launcher is the canonical entry point.

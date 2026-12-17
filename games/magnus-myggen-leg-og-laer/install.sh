@@ -40,7 +40,8 @@ iso_installer_validate_image() {
   local list_file required missing=0 list_dir
   list_dir="$(dirname "$image")"
   if [[ ! -d "$list_dir" || ! -w "$list_dir" ]]; then
-    list_dir="/var/tmp"
+    list_dir="${TMPDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/mm1-installer}"
+    mkdir -p "$list_dir"
   fi
   list_file="$(mktemp -p "$list_dir" .iso-installer-paths.XXXXXX)"
   7z l -slt "$image" | awk -F' = ' '$1 == "Path" && $2 != "" {print $2}' > "$list_file" || true
@@ -54,4 +55,18 @@ iso_installer_validate_image() {
   [[ "$missing" == 0 ]] || iso_installer_fatal "ISO'en matcher ikke opskriften. Forkert fil, dårlig download eller dårlig CD-import."
 }
 
-iso_installer_main "$@"
+# Override only the game-specific dispatch, never the shared helper.
+iso_installer_run_launch() {
+  exec env MM1_ISO_PATH="$ISO_PATH" MM1_MODE=game "$INSTALLER_LAUNCH_SCRIPT"
+}
+
+# The shared --no-launch path normally stops at ISO validation. For MM1 it
+# must also prepare the installed tree, while never entering the game.
+args=()
+for arg in "$@"; do
+  if [[ "$arg" == --prepare-only ]]; then args+=(--no-launch); else args+=("$arg"); fi
+done
+iso_installer_main "${args[@]}"
+if [[ "$LAUNCH_AFTER" == 0 ]]; then
+  env MM1_ISO_PATH="$ISO_PATH" MM1_MODE=game MM1_PREPARE_ONLY=1 "$INSTALLER_LAUNCH_SCRIPT"
+fi

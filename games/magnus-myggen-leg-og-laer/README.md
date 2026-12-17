@@ -130,8 +130,8 @@ update. The successful fixed-path FUSE test does **not** close that observation:
 ordinary double-click startup and cross-distribution portability remain unverified.
 The artifact remains **Experimental**, not a fully playable release.
 
-This documentation records the local build and its tests. The replacement
-packaging code and remaining packaging/launcher edits are still local and are
-not included in this documentation commit; the published historical builder is
-not a reproduction recipe for the tested artifact. No copyrighted game files,
-ISO, extracted resources or private AppImage are published in Git.
+The replacement builder, bundled-Wine launcher, packaging helpers and tests are
+now published; see [build instructions](extras/APPIMAGE.md). Rebuilding requires
+your own ISO, a prepared stopped runtime and the documented host prerequisites.
+No copyrighted game files, ISO, extracted resources or private AppImage are
+published in Git.

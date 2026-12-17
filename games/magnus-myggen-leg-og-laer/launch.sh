@@ -57,7 +57,7 @@ acquire_launch_lock() {
 
 prepare_disc() {
   if [[ -f "$CD_DIR/MAGNUS.EXE" ]]; then
-    if [[ -w "$CD_DIR" ]]; then
+    if [[ -w "$CD_DIR/.windows-label" || ( ! -e "$CD_DIR/.windows-label" && -w "$CD_DIR" ) ]]; then
       printf 'MAGNUS_LEGOGLEAR\n' > "$CD_DIR/.windows-label"
     fi
     prepare_loop_cdrom || true
@@ -73,7 +73,7 @@ prepare_disc() {
   # Accepter derfor exit-koden hvis MAGNUS.EXE faktisk kom ud.
   7z x -y -o"$CD_DIR" "$ISO_PATH" >/dev/null || true
   [[ -f "$CD_DIR/MAGNUS.EXE" ]] || fatal "MAGNUS.EXE blev ikke fundet i $CD_DIR"
-  if [[ -w "$CD_DIR" ]]; then
+  if [[ -w "$CD_DIR/.windows-label" || ( ! -e "$CD_DIR/.windows-label" && -w "$CD_DIR" ) ]]; then
     printf 'MAGNUS_LEGOGLEAR\n' > "$CD_DIR/.windows-label"
   fi
   prepare_loop_cdrom || log "Bruger udpakket CD-mappe som fallback: $CD_DIR"

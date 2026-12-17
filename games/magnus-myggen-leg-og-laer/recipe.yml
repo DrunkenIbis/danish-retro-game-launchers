@@ -1,7 +1,11 @@
 id: "magnus-myggen-leg-og-laer"
 title: "Magnus & Myggen: Leg og Lær"
 runner: "wine/winevdm"
-status: "starts-crash-fixed-cd-check-blocked"
+status: "experimental-sans-abc-return-verified-palette-first-entry-defect"
+# Fresh own-ISO installation and bounded ABC/return/outdoor routes verified.
+# Private AppImage fixed-path FUSE fresh-state test passed; not full portability.
+# First-entry top-band palette defect clears after neighboring-scene round-trip.
+# Audio, save/load, normal exit and ordinary double-click startup unverified.
 
 repository_policy: "recipe-only; no game files included"
 
@@ -23,7 +27,7 @@ game_files:
 
 paths:
   source_dir: "local/sources/magnus-myggen-leg-og-laer"
-  runtime_dir: "local/runtime/magnus-myggen-leg-og-laer"
+  runtime_dir: "local/runtime/magnus-myggen-leg-og-laer-allocation-v1"
 
 launch:
   wrapper: "launch.sh"

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+fail() { printf 'MM1 Experimental: %s\n' "$*" >&2; exit 1; }
+for cmd in python3 flock cp timeout; do command -v "$cmd" >/dev/null || fail "Required host tool missing: $cmd"; done
+RECIPE="$HERE/recipe/games/magnus-myggen-leg-og-laer"
+[[ -x $HERE/usr/bin/wine32 && -x $HERE/usr/bin/wineserver && -f $HERE/game/seed/system.reg && -f $HERE/game/cdrom/MAGNUS.EXE ]] || fail 'Incomplete bundle; host Wine fallback is forbidden'
+STATE=${MM1_APPIMAGE_STATE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/magnus-myggen-leg-og-laer-experimental}
+mkdir -p "$STATE"
+STATE=$(cd "$STATE" && pwd -P)
+[[ $STATE != "$HERE" && $STATE != "$HERE/"* ]] || fail 'State must be outside read-only AppDir'
+exec 8>"$STATE/.appimage.lock"
+flock -n 8 || fail 'This state is already in use'
+if [[ ! -e $STATE/wineprefix32 ]]; then
+  stage=$(mktemp -d "$STATE/.seed.XXXXXXXX")
+  trap 'rm -rf -- "$stage"' EXIT
+  cp -a --reflink=auto "$HERE/game/seed/." "$stage/"
+  chmod -R u+rwX "$stage"
+  mv "$stage" "$STATE/wineprefix32"
+  trap - EXIT
+fi
+[[ -f $STATE/wineprefix32/system.reg ]] || fail 'Incomplete state prefix; choose a fresh MM1_APPIMAGE_STATE_DIR'
+python3 "$RECIPE/extras/appimage_support.py" state "$HERE/game" "$STATE"
+# Do not inherit host-prefix, font, loader, or CD overrides from a desktop/session.
+export MM1_RUNTIME_DIR="$STATE" WINEPREFIX="$STATE/wineprefix32" MM1_WINEPREFIX="$STATE/wineprefix32"
+export MM1_CD_DIR="$HERE/game/cdrom" MM1_USE_LOOP_CDROM=0 MM1_CD_DRIVE=d
+export MM1_INSTALL_DIR="$WINEPREFIX/drive_c/MM1" MM1_SAVE_DIR="$WINEPREFIX/drive_c/MM1"
+export MM1_LOCK_FILE="$STATE/.mm1-launch.lock" MM1_WINE_BIN="$HERE/usr/bin/wine32"
+export WINESERVER="$HERE/usr/bin/wineserver" WINELOADER="$HERE/usr/bin/wine32" WINEARCH=win32
+export MM1_FONT_SCOPE=0 FONTCONFIG_FILE="$STATE/fonts.conf" FONTCONFIG_PATH="$STATE"
+export PATH="$HERE/usr/bin:$PATH"
+unset LD_LIBRARY_PATH LD_PRELOAD WINEDLLPATH
+printf '%s\n' 'MM1 Experimental: bounded-font ABC fix included; graphics/audio/portability remain experimental.' >&2
+# Keep the state lock in this waiting shell, never in the persistent wineserver.
+"$RECIPE/launch.sh" "$@" 8>&-

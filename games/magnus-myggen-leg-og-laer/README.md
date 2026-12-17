@@ -66,7 +66,16 @@ and the outdoor transition. A second launch passed two entry/return cycles and
 visibly displayed Æ/æ. See [extras/ABC-RETURN-FIX.md](extras/ABC-RETURN-FIX.md).
 The earlier claim that the old correct-font clone passed return was inaccurate:
 its retained screenshot shows a crash. Only the missing-glyph variant passed then.
-The current AppImage below predates this fix and has not been rebuilt.
+The private AppImage has since been rebuilt with the Sans-only fix; its tested
+route and remaining limitations are described below.
+
+**Graphics:** the first tree-house exterior visit uses the wrong palette
+(`PalC5` instead of `PalD5`) in the top 45 image rows. The extracted original
+background is intact. In a direct route without ABC, going right to the neighboring
+scene and back removed the band: all 28,620 sampled top-band pixels then matched
+the original. This is a tested workaround, not a permanent rendering fix. See
+[palette transition findings](extras/PALETTE-TRANSITION-FINDINGS.md).
+Audio, save/load, normal UI exit and full-game playability remain unverified.
 
 Historical evidence before the bounded-font fix:
 
@@ -108,6 +117,21 @@ older diagnostic scripts in extras execute experiments at import time.
 
 ## AppImage / Lutris
 
-The existing AppImage builder is historical and has stale input paths. It has
-not been migrated or validated for this allocation fix; do not promote a build
-as playable. The shell installer/launcher is the canonical entry point.
+A private **423924928-byte Sans-only AppImage** was rebuilt from the clean-ISO
+runtime. The actual image was FUSE-mounted read-only at a fixed path inside a
+private sandbox, with original source/analysis directories hidden and fresh
+writable state. Startup, ABC A/a, return to the bedroom and the outdoor transition
+were visually verified. The former ABC return crash did not occur on that route.
+See [AppImage verification](extras/APPIMAGE-SANS-VERIFICATION.md) for the hash,
+procedure and scope. The palette issue above remains on first entry.
+
+The earlier extract-and-run fresh-state test stalled at Wine configuration
+update. The successful fixed-path FUSE test does **not** close that observation:
+ordinary double-click startup and cross-distribution portability remain unverified.
+The artifact remains **Experimental**, not a fully playable release.
+
+This documentation records the local build and its tests. The replacement
+packaging code and remaining packaging/launcher edits are still local and are
+not included in this documentation commit; the published historical builder is
+not a reproduction recipe for the tested artifact. No copyrighted game files,
+ISO, extracted resources or private AppImage are published in Git.

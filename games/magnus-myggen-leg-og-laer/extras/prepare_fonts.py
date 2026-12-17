@@ -14,7 +14,9 @@ def prepare(runtime):
     fonts = runtime / 'fonts'
     fonts.mkdir(parents=True, exist_ok=True)
     files = set()
-    for family in ('Liberation Sans', 'Liberation Serif', 'Liberation Mono'):
+    # The combined three-family collection crashes on Director's ABC return.
+    # Each family passed alone; use Sans only to keep the collection bounded.
+    for family in ('Liberation Sans',):
         for style in ('Regular', 'Bold', 'Italic', 'Bold Italic'):
             match = subprocess.check_output(
                 ['fc-match', '--format=%{family}\n%{file}\n', family + ':style=' + style],
@@ -25,6 +27,11 @@ def prepare(runtime):
             if not src.is_file():
                 raise RuntimeError('Font file not found: ' + str(src))
             files.add(src)
+    for old_family in ('Mono', 'Serif'):
+        for old_style in ('Regular', 'Bold', 'Italic', 'BoldItalic'):
+            obsolete = fonts / f'Liberation{old_family}-{old_style}.ttf'
+            if obsolete.is_file() or obsolete.is_symlink():
+                obsolete.unlink()
     for src in sorted(files):
         target = fonts / src.name
         if not target.exists() or target.read_bytes() != src.read_bytes():

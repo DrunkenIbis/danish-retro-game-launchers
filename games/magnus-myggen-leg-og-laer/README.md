@@ -30,7 +30,7 @@ is not reused. Explicit `MM1_RUNTIME_DIR`, `MM1_WINEPREFIX`, `WINEPREFIX`,
 locations: avoid pointing these at an old working installation.
 
 Dependencies: Bash, Python 3, 7z, Wine with Win16 support and matching wineserver,
-coreutils (including timeout), fontconfig (`fc-match`) and Liberation Sans/Serif/Mono
+coreutils (including timeout), fontconfig (`fc-match`) and Liberation Sans
 fonts (`liberation-fonts` on Fedora / `fonts-liberation` on Debian-family systems).
 The launcher copies these system fonts into its private runtime and sets a private
 FONTCONFIG_FILE **before the first Wine initialization**. Host fonts are not changed.
@@ -60,6 +60,16 @@ The ISO itself is never patched. No CD-check or licence bypass is included.
 
 ## Evidence and limitations
 
+**Current source fix:** the private font collection is now Liberation Sans only.
+A fresh real-ISO installation passed ABC with correct A/a, return to the bedroom
+and the outdoor transition. A second launch passed two entry/return cycles and
+visibly displayed Æ/æ. See [extras/ABC-RETURN-FIX.md](extras/ABC-RETURN-FIX.md).
+The earlier claim that the old correct-font clone passed return was inaccurate:
+its retained screenshot shows a crash. Only the missing-glyph variant passed then.
+The current AppImage below predates this fix and has not been rebuilt.
+
+Historical evidence before the bounded-font fix:
+
 The actual installer was exercised from the original ISO with an empty runtime
 (`local/analysis/mm1-installer/iso-install-verification6/`). Installation completed,
 the bedroom appeared, and selecting A in ABC visibly produced A/a rather than
@@ -73,8 +83,8 @@ Fresh-prefix testing also found two issues hidden by the historical prefix:
 register D: as cdrom under **HKLM\\Software\\Wine\\Drives** as well as HKCU, and
 close the launch-lock descriptor in Wine helper processes so preparation does
 not falsely lock the subsequent launch. No CD check is patched or suppressed.
-The earlier cloned-prefix route could return/outside; that result does not
-establish the same behavior for the fresh installer. Historical notes describe
+The earlier missing-glyph cloned-prefix route could return/outside; the
+correct-glyph three-family variant crashed there too. Historical notes describe
 older branches and should not be read as claims for this new default runtime.
 
 `MM1_MODE=cdgame` is an unpatched direct-CD diagnostic and can still crash.

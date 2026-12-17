@@ -12,9 +12,16 @@ class FontTests(unittest.TestCase):
             src = root/'source.ttf'; src.write_bytes(b'local font fixture')
             def match(args, **kw):
                 return args[-1].split(':')[0]+'\n'+str(src)+'\n'
-            with patch('prepare_fonts.subprocess.check_output', side_effect=match):
-                config = prepare(root/'runtime & fonts')
-                self.assertEqual(config, prepare(root/'runtime & fonts'))
+            runtime = root/'runtime & fonts'
+            (runtime/'fonts').mkdir(parents=True)
+            obsolete = runtime/'fonts/LiberationMono-Regular.ttf'
+            obsolete.write_bytes(b'old collection fixture')
+            with patch('prepare_fonts.subprocess.check_output', side_effect=match) as mocked:
+                config = prepare(runtime)
+                self.assertEqual(config, prepare(runtime))
+                self.assertEqual(mocked.call_count, 8)
+                self.assertTrue(all(call.args[0][-1].startswith('Liberation Sans:') for call in mocked.call_args_list))
+            self.assertFalse(obsolete.exists())
             tree = ET.parse(config)
             entry = tree.find('dir')
             assert entry is not None

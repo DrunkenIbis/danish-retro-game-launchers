@@ -122,5 +122,60 @@ class LibrariesTests(unittest.TestCase):
         self.assertFalse((self.app/'dependency-audit.txt').exists())
 
 
+class PreloaderReexecTests(unittest.TestCase):
+    def test_reexec_uses_private_wrapper_preserving_arguments_and_noexec(self):
+        helper = HERE/'wine-preloader-bundled'
+        self.assertTrue(helper.is_file(), 'Missing relocatable preloader re-exec helper')
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)/'Moved AppDir with spaces'
+            preloader = app/'usr/lib/wine-wow64/wine/i386-unix/wine-preloader'
+            preloader.parent.mkdir(parents=True)
+            shutil.copyfile(helper, preloader)
+            preloader.chmod(0o755)
+            wine = app/'usr/bin/wine32'
+            wine.parent.mkdir(parents=True)
+            wine.write_text('#!/bin/bash\nprintf "%s\\n" "$WINELOADERNOEXEC" "$@"\n')
+            wine.chmod(0o755)
+            result = subprocess.run([str(preloader), str(preloader.with_name('wine')),
+                                     'reg', 'argument with spaces', ''],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, '1\nreg\nargument with spaces\n\n')
+            for args in ([], ['/usr/bin/wine', 'reg']):
+                result = subprocess.run([str(preloader), *args], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('host fallback forbidden', result.stderr)
+            wine.unlink()
+            result = subprocess.run([str(preloader), str(preloader.with_name('wine')), 'reg'],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('host fallback forbidden', result.stderr)
+
+
+class ServerLoaderTests(unittest.TestCase):
+    def test_server_uses_bin_local_loader_for_relative_nls_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)/'AppDir with spaces'
+            for rel, text in (
+                ('usr/bin/wineserver', (HERE/'wine-bundled').read_text()),
+                ('usr/bin/mm1-wineserver.elf', '#!/bin/sh\nexit 0\n'),
+                ('usr/bin/mm1-server-loader', '#!/bin/sh\nprintf "bin-local\\n"\n'),
+                ('lib64/ld-linux-x86-64.so.2', '#!/bin/sh\nprintf "wrong-root-loader\\n"\n'),
+            ):
+                p = app/rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+                p.chmod(0o755)
+            result = subprocess.run([str(app/'usr/bin/wineserver'), '--version'],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'bin-local')
+            (app/'usr/bin/mm1-server-loader').unlink()
+            result = subprocess.run([str(app/'usr/bin/wineserver'), '--version'],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('host fallback forbidden', result.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

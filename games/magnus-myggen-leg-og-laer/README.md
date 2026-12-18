@@ -117,6 +117,23 @@ older diagnostic scripts in extras execute experiments at import time.
 
 ## AppImage / Lutris
 
+**Latest Mint validation:** the separate `Experimental-Mint-loader-fix` image
+passed fresh and reused state runs in a clean Linux Mint 22.3 Xfce live VM
+without installed Wine or a system i386 loader: ABC entry/return, A/a and Æ/æ,
+outdoor navigation, save/load and normal exit. The bundled preloader helper
+removes the remaining host-loader dependency. Palette defects remain; audio
+signal was measured but listening quality was not verified. This is bounded
+experimental acceptance, not full-game compatibility. See
+[Mint preloader portability](extras/MINT-PRELOADER-PORTABILITY.md) for the
+artifact hash, implementation tradeoff and test limitations.
+
+**NLS portability correction:** a second-machine `wineserver: failed to load
+l_intl.nls` failure was reproduced with host Wine data hidden and corrected by
+relocating the private server loader. The rebuilt `Experimental-NLS-fix` image
+passed Wine command execution and visually verified intro startup with host Wine
+data hidden. Testing on the reporting machine remains pending. See
+[NLS portability fix](extras/NLS-PORTABILITY-FIX.md) for the new hash and scope.
+
 A private **423924928-byte Sans-only AppImage** was rebuilt from the clean-ISO
 runtime. The actual image was FUSE-mounted read-only at a fixed path inside a
 private sandbox, with original source/analysis directories hidden and fresh

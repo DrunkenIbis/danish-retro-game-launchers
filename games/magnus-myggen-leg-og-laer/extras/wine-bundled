@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+# wineserver resolves NLS relative to /proc/self/exe. With an explicit ELF
+# loader this is the loader itself, so its real file must also live in usr/bin.
 case ${0##*/} in
- wineserver) elf="$HERE/usr/bin/mm1-wineserver.elf"; loader="$HERE/lib64/ld-linux-x86-64.so.2"; libs="$HERE/lib64:$HERE/usr/lib64" ;;
+ wineserver) elf="$HERE/usr/bin/mm1-wineserver.elf"; loader="$HERE/usr/bin/mm1-server-loader"; libs="$HERE/lib64:$HERE/usr/lib64" ;;
  *) elf="$HERE/usr/lib/wine-wow64/wine/i386-unix/wine"; loader="$HERE/lib/ld-linux.so.2"; libs="$HERE/lib:$HERE/usr/lib:$HERE/usr/lib/pulseaudio:$HERE/usr/lib/wine-wow64/wine/i386-unix" ;;
 esac
 [[ -x $elf && -x $loader ]] || { echo 'MM1: bundled Wine/loader missing; host fallback forbidden' >&2; exit 1; }

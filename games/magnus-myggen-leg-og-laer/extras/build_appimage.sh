@@ -58,8 +58,14 @@ for lib in libfontconfig.so.1 libfreetype.so.6 libXrender.so.1 libXrandr.so.2 li
 done
 wine_appimage_collect_runtime_deps
 python3 "$SCRIPT_DIR/appimage_support.py" libraries "$APPDIR"
+# Keep a real loader copy beside wineserver, not a symlink: /proc/self/exe
+# must resolve inside usr/bin for Wine's ../share/wine/nls lookup.
+install -m755 "$APPDIR/lib64/ld-linux-x86-64.so.2" "$APPDIR/usr/bin/mm1-server-loader"
 install -m755 "$SCRIPT_DIR/wine-bundled" "$APPDIR/usr/bin/wine32"
 cp "$APPDIR/usr/bin/wine32" "$APPDIR/usr/bin/wineserver"
+# ntdll re-execs its sibling preloader for both startup and child processes.
+# The stock preloader reopens Wine's absolute /lib/ld-linux.so.2 PT_INTERP.
+install -m755 "$SCRIPT_DIR/wine-preloader-bundled" "$APPDIR/usr/lib/wine-wow64/wine/i386-unix/wine-preloader"
 install -m755 "$SCRIPT_DIR/AppRun" "$APPDIR/AppRun"
 printf '#!/usr/bin/env bash\nexec "$(cd "$(dirname "$0")/../.." && pwd)/AppRun" "$@"\n' > "$APPDIR/usr/bin/$PROJECT_NAME"
 chmod +x "$APPDIR/usr/bin/$PROJECT_NAME"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Wine 11.21 re-execs ntdll's sibling wine-preloader, ignoring WINELOADER.
+# Use its no-preloader initialization route through our private ELF loader.
+# Do not let the stock preloader reopen Wine's host-absolute PT_INTERP.
+set -euo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../../.." && pwd -P)
+expected="$HERE/usr/lib/wine-wow64/wine/i386-unix/wine"
+[[ $# -ge 1 && $1 == "$expected" && -x "$HERE/usr/bin/wine32" ]] || {
+  echo 'MM1: invalid bundled preloader target; host fallback forbidden' >&2
+  exit 1
+}
+shift
+export WINELOADERNOEXEC=1
+exec "$HERE/usr/bin/wine32" "$@"

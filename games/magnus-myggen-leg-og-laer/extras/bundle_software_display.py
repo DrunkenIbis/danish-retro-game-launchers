@@ -35,7 +35,7 @@ def dependencies(binary):
 def audit(app):
     app=Path(app).resolve();d=app/'display';loader=d/'lib/ld-linux-x86-64.so.2'
     report={}
-    for binary in sorted((d/'bin').glob('*.elf'))+[d/'lib/libXtst.so.6']:
+    for binary in sorted((d/'bin').glob('*.elf'))+[d/'lib/libXtst.so.6',d/'lib/libXfixes.so.3']:
         result=subprocess.run([str(loader),'--inhibit-cache','--library-path',str(d/'lib'),'--list',str(binary)],capture_output=True,text=True,check=True)
         resolved=[]
         for line in result.stdout.splitlines():
@@ -55,7 +55,7 @@ def audit(app):
     return report
 
 
-def bundle(app,xvfb,xkbcomp,xkbroot,xtst):
+def bundle(app,xvfb,xkbcomp,xkbroot,xtst,xfixes):
     app=Path(app).resolve();d=app/'display'
     if d.exists():raise ValueError('Display output already exists; choose a fresh AppDir')
     (d/'bin').mkdir(parents=True);(d/'lib').mkdir()
@@ -64,11 +64,11 @@ def bundle(app,xvfb,xkbcomp,xkbroot,xtst):
     if original[:5]!=b'\x7fELF\x02':raise ValueError('Xvfb must be ELF64')
     (d/'bin/Xvfb.elf').write_bytes(relocate_xkbcomp(original));(d/'bin/Xvfb.elf').chmod(0o755)
     shutil.copy2(xkbcomp,d/'bin/xkbcomp.elf')
-    pending=[Path(xvfb),Path(xkbcomp),d/'bin/software-view.elf',Path(xtst)]
+    pending=[Path(xvfb),Path(xkbcomp),d/'bin/software-view.elf',Path(xtst),Path(xfixes)]
     copied={}
     while pending:
         binary=pending.pop()
-        for src in ([binary] if binary==Path(xtst) else [])+dependencies(binary):
+        for src in ([binary] if binary in (Path(xtst),Path(xfixes)) else [])+dependencies(binary):
             content=src.read_bytes()
             if content[:5]!=b'\x7fELF\x02':raise ValueError('Non-ELF64 display dependency: '+str(src))
             digest=hashlib.sha256(content).hexdigest();name=src.name
@@ -88,11 +88,11 @@ def bundle(app,xvfb,xkbcomp,xkbroot,xtst):
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('appdir',type=Path);p.add_argument('--audit-only',action='store_true');p.add_argument('--xvfb');p.add_argument('--xkbcomp');p.add_argument('--xkb-root');p.add_argument('--xtst')
+    p=argparse.ArgumentParser();p.add_argument('appdir',type=Path);p.add_argument('--audit-only',action='store_true');p.add_argument('--xvfb');p.add_argument('--xkbcomp');p.add_argument('--xkb-root');p.add_argument('--xtst');p.add_argument('--xfixes')
     a=p.parse_args()
     if a.audit_only:audit(a.appdir)
     else:
-        if not all((a.xvfb,a.xkbcomp,a.xkb_root,a.xtst)):p.error('All display input paths are required')
-        bundle(a.appdir,a.xvfb,a.xkbcomp,a.xkb_root,a.xtst)
+        if not all((a.xvfb,a.xkbcomp,a.xkb_root,a.xtst,a.xfixes)):p.error('All display input paths are required')
+        bundle(a.appdir,a.xvfb,a.xkbcomp,a.xkb_root,a.xtst,a.xfixes)
 
 if __name__=='__main__':main()

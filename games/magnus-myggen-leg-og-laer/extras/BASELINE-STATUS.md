@@ -1,6 +1,20 @@
-# Experimental palette-fix baseline
+# Experimental Cursor-fix baseline
 
 Status: preservation baseline, NOT stable/release-ready.
+
+## Current baseline
+
+`Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-fix-x86_64.AppImage`
+SHA256 `8fc09ef171ca443e44a605b9649feb920cb80d89a702b2485e62e124f5141430`.
+Original dynamic cursor pixels/hotspots are transported with XFixes and composed
+by the CPU presenter; no replacement artwork or Wine prototype is enabled.
+Game/Wine/palette correction remain unchanged. See [current build route](APPIMAGE.md),
+[cursor artifact acceptance](CURSOR-FIX-ARTIFACT.md) and
+[publication verification](CURSOR-PUBLICATION-TEST.md).
+Normal/maximized/restored cursor and bounded click interactions are accepted,
+not full game stability. A second ABC entry produced a Wine crash; freezes,
+unknown missing ABC video, outdoor top colour band and normal quit remain open.
+The following palette-only details are historical provenance, not the current artifact.
 
 ## Unresolved user reports (latest)
 - Freezes after some play time; timing and cause not established.

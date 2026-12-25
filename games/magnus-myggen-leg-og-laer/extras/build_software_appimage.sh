@@ -18,6 +18,7 @@ CACHE_DIR=${CACHE_DIR:-$REPO/local/runtime/mm1-software-appimage-build/cache}
 XKBCOMP_BIN=${XKBCOMP_BIN:-$(command -v xkbcomp)}
 XKB_ROOT=${XKB_ROOT:-/usr/share/X11/xkb}
 XTST_LIB=${XTST_LIB:-/lib64/libXtst.so.6}
+XFIXES_LIB=${XFIXES_LIB:-/lib64/libXfixes.so.3}
 APPDIR_ONLY=0
 if [[ ${1:-} == --appdir-only ]]; then APPDIR_ONLY=1;shift;fi
 (($#==0)) || fail 'Usage: build_software_appimage.sh [--appdir-only]'
@@ -46,7 +47,7 @@ if (source.parent/'launch.sh').read_bytes()!=(base/'recipe/games/magnus-myggen-l
 PY
 mkdir -p "$APPDIR" "$DIST_DIR" "$CACHE_DIR"
 cp -a --reflink=auto "$BASE_APPDIR/." "$APPDIR/"
-python3 "$HERE/bundle_software_display.py" "$APPDIR" --xvfb "$XVFB_BIN" --xkbcomp "$XKBCOMP_BIN" --xkb-root "$XKB_ROOT" --xtst "$XTST_LIB"
+python3 "$HERE/bundle_software_display.py" "$APPDIR" --xvfb "$XVFB_BIN" --xkbcomp "$XKBCOMP_BIN" --xkb-root "$XKB_ROOT" --xtst "$XTST_LIB" --xfixes "$XFIXES_LIB"
 RECIPE="$APPDIR/recipe/games/magnus-myggen-leg-og-laer"
 install -m755 "$HERE/AppRun" "$APPDIR/AppRun"
 install -m644 "$HERE/software_display.py" "$RECIPE/extras/software_display.py"

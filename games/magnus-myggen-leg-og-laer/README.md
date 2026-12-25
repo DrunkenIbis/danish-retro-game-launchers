@@ -1,12 +1,14 @@
 # Magnus & Myggen: Leg og Lær
 
-## Current experimental baseline — palette-fix
+## Current experimental baseline — Cursor-fix
 
-The preserved baseline is `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-fix-x86_64.AppImage`, SHA256 `7102237c208c0433c79a0d0838a12292fa5e1cd18091b1d9fbcc7570f902bc5e` (433792192 bytes). See [baseline status](extras/BASELINE-STATUS.md) for reproduction and limitations.
+The preserved baseline is `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-fix-x86_64.AppImage`, SHA256 `8fc09ef171ca443e44a605b9649feb920cb80d89a702b2485e62e124f5141430`. See [baseline status](extras/BASELINE-STATUS.md), [current build route](extras/APPIMAGE.md) and [cursor acceptance](extras/CURSOR-FIX-ARTIFACT.md).
 
-**Known user-reported issues:** the game freezes after some play time, and ABC reports a missing video file. The filename is not yet known. These are unresolved; this baseline is not a stable release. No debugging of those issues is included in this preservation change.
+The original game cursor is transported through XFixes and CPU-composited with its original pixels/hotspot; no replacement artwork. Arrow, hand, help and navigation interactions were observed at normal/maximized/restored sizes. Actual scene-return clicks worked. The palette correction, game files and paired Wine runtime are unchanged; no experimental Wine patch is enabled.
 
-The exact-image test verified two correctly coloured ABC returns, A/B selection and maximize/restore. Normal exit remains unverified. Historical sections below describe earlier preparation stages; the palette-fix final EXE hash is `8a65711e38fbc455cbe55f08c3baca1dc40623215eae3ace60dff568e7bdf420`.
+**Unresolved:** freezes after some play time, a Wine crash on a second ABC entry, an ABC missing-video message (filename unknown), the first outdoor scene's top colour band, and unverified normal quit. Audio, saves and full playthrough are not accepted by this baseline. This is not a stable release.
+
+The previous palette-only image (`7102237c208c0433c79a0d0838a12292fa5e1cd18091b1d9fbcc7570f902bc5e`) remains a historical comparison. Its two correctly coloured ABC returns are earlier evidence, not a new stability claim. Historical sections below describe earlier preparation stages; the unchanged final EXE hash is `8a65711e38fbc455cbe55f08c3baca1dc40623215eae3ace60dff568e7bdf420`.
 
 Experimental ISO installer and Wine launcher. Supply your own original ISO;
 no game files, external `MAGNUS.DIR`, or downloaded replacement executable are required.

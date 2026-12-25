@@ -5,7 +5,14 @@ fail() { printf 'MM1 Experimental: %s\n' "$*" >&2; exit 1; }
 for cmd in python3 flock cp timeout; do command -v "$cmd" >/dev/null || fail "Required host tool missing: $cmd"; done
 RECIPE="$HERE/recipe/games/magnus-myggen-leg-og-laer"
 [[ -x $HERE/usr/bin/wine32 && -x $HERE/usr/bin/wineserver && -f $HERE/game/seed/system.reg && -f $HERE/game/cdrom/MAGNUS.EXE ]] || fail 'Incomplete bundle; host Wine fallback is forbidden'
-STATE=${MM1_APPIMAGE_STATE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/magnus-myggen-leg-og-laer-experimental}
+STATE_NAME=magnus-myggen-leg-og-laer-experimental
+SOFTWARE_SCALING=0
+if [[ -f $HERE/SOFTWARE-SCALING.enabled ]]; then
+  SOFTWARE_SCALING=1
+  STATE_NAME=magnus-myggen-leg-og-laer-experimental-software-scaling
+  [[ -x $HERE/usr/bin/mm1-Xvfb && -x $HERE/usr/bin/mm1-software-view && -f $RECIPE/extras/software_display.py ]] || fail 'Incomplete display bundle; host display-tool fallback is forbidden'
+fi
+STATE=${MM1_APPIMAGE_STATE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/$STATE_NAME}
 mkdir -p "$STATE"
 STATE=$(cd "$STATE" && pwd -P)
 [[ $STATE != "$HERE" && $STATE != "$HERE/"* ]] || fail 'State must be outside read-only AppDir'
@@ -27,9 +34,19 @@ export MM1_CD_DIR="$HERE/game/cdrom" MM1_USE_LOOP_CDROM=0 MM1_CD_DRIVE=d
 export MM1_INSTALL_DIR="$WINEPREFIX/drive_c/MM1" MM1_SAVE_DIR="$WINEPREFIX/drive_c/MM1"
 export MM1_LOCK_FILE="$STATE/.mm1-launch.lock" MM1_WINE_BIN="$HERE/usr/bin/wine32"
 export WINESERVER="$HERE/usr/bin/wineserver" WINELOADER="$HERE/usr/bin/wine32" WINEARCH=win32
+# Keep the game at its native desktop size; do not confuse container size with scaling.
+# Direct mode remains an explicit diagnostic fallback; do not migrate user's state.
+export MM1_NO_VIRTUAL_DESKTOP="${MM1_NO_VIRTUAL_DESKTOP:-0}"
 export MM1_FONT_SCOPE=0 FONTCONFIG_FILE="$STATE/fonts.conf" FONTCONFIG_PATH="$STATE"
 export PATH="$HERE/usr/bin:$PATH"
 unset LD_LIBRARY_PATH LD_PRELOAD WINEDLLPATH
 printf '%s\n' 'MM1 Experimental: bounded-font ABC fix included; graphics/audio/portability remain experimental.' >&2
 # Keep the state lock in this waiting shell, never in the persistent wineserver.
-"$RECIPE/launch.sh" "$@" 8>&-
+if [[ $SOFTWARE_SCALING == 1 ]]; then
+  printf '%s\n' 'MM1 SOFTWARE SCALING EXPERIMENT: input/focus and normal exit are known unreliable; see SOFTWARE-SCALING.md.' >&2
+  python3 "$RECIPE/extras/software_display.py" \
+    --xvfb "$HERE/usr/bin/mm1-Xvfb" --viewer "$HERE/usr/bin/mm1-software-view" \
+    -- "$RECIPE/launch.sh" "$@" 8>&-
+else
+  "$RECIPE/launch.sh" "$@" 8>&-
+fi

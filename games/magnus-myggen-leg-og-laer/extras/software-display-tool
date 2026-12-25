@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# All ELF64 display dependencies stay separate from the paired Wine loaders.
+set -Eeuo pipefail
+app=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+d="$app/display"
+fail() { printf 'MM1 display bundle: %s\n' "$*" >&2; exit 1; }
+[[ -f $d/required-libraries.txt ]] || fail 'missing library manifest; host fallback forbidden'
+while IFS= read -r lib; do
+  [[ $lib != */* && -n $lib && -f $d/lib/$lib ]] || fail "missing private library: $lib"
+done < "$d/required-libraries.txt"
+case ${0##*/} in
+  mm1-Xvfb) name=Xvfb; extra=(-xkbdir "$d/share/X11/xkb" -fp built-ins -extension GLX) ;;
+  mm1-software-view) name=software-view; extra=() ;;
+  xkbcomp) name=xkbcomp; extra=(); printf '%s\n' 'MM1 display: bundled xkbcomp' >&2 ;;
+  *) fail 'unrecognized display entry point' ;;
+esac
+[[ -x $d/bin/$name.elf && -f $d/share/X11/xkb/rules/evdev ]] || fail 'incomplete private tools or keyboard data'
+unset LD_LIBRARY_PATH LD_PRELOAD
+export XKB_CONFIG_ROOT="$d/share/X11/xkb"
+# Xvfb's sole compiled xkbcomp directory is relocated to dot by the bundler.
+cd "$d/bin"
+exec "$d/lib/ld-linux-x86-64.so.2" --inhibit-cache --library-path "$d/lib" "$d/bin/$name.elf" "${extra[@]}" "$@"

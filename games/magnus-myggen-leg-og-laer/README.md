@@ -1,5 +1,13 @@
 # Magnus & Myggen: Leg og Lær
 
+## Current experimental baseline — palette-fix
+
+The preserved baseline is `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-fix-x86_64.AppImage`, SHA256 `7102237c208c0433c79a0d0838a12292fa5e1cd18091b1d9fbcc7570f902bc5e` (433792192 bytes). See [baseline status](extras/BASELINE-STATUS.md) for reproduction and limitations.
+
+**Known user-reported issues:** the game freezes after some play time, and ABC reports a missing video file. The filename is not yet known. These are unresolved; this baseline is not a stable release. No debugging of those issues is included in this preservation change.
+
+The exact-image test verified two correctly coloured ABC returns, A/B selection and maximize/restore. Normal exit remains unverified. Historical sections below describe earlier preparation stages; the palette-fix final EXE hash is `8a65711e38fbc455cbe55f08c3baca1dc40623215eae3ace60dff568e7bdf420`.
+
 Experimental ISO installer and Wine launcher. Supply your own original ISO;
 no game files, external `MAGNUS.DIR`, or downloaded replacement executable are required.
 

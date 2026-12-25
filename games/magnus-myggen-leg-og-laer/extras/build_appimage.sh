@@ -37,7 +37,7 @@ wine_appimage_reset_dirs
 RECIPE="$APPDIR/recipe/games/magnus-myggen-leg-og-laer"
 mkdir -p "$RECIPE/extras" "$APPDIR/game/seed"
 install -m755 "$GAME_DIR/launch.sh" "$RECIPE/launch.sh"
-for helper in prepare_exe.py experimental_patch.py optload_codec.py prepare_fonts.py appimage_support.py; do
+for helper in prepare_exe.py scene_transition_edit.py experimental_patch.py optload_codec.py prepare_fonts.py appimage_support.py; do
   install -m644 "$SCRIPT_DIR/$helper" "$RECIPE/extras/$helper"
 done
 cp -a --reflink=auto "$MM1_RUNTIME_DIR/wineprefix32/." "$APPDIR/game/seed/"

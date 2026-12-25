@@ -368,11 +368,13 @@ main() {
     # blankt vindue/OPTLOAD/X11 BadWindow for dette Director 4-spil.
     "$wine" 'C:\windows\system32\winevdm.exe' --app-name "$exe" "$exe" 9>&-
   else
-    # Brug "start /exec" som wrapper for at Wine venter på Win16 NE-processen.
-    # Direkte "wine explorer /desktop=... exe" detacher Win16-applikationen og
-    # returnerer EXIT:0 straks -- spillet kører aldrig til afslutning.
+    # Keep start /exec as wait owner and explicitly select the Win16 loader.
+    # Passing only the NE executable reached gameplay but crashed on exit in
+    # the Mint desktop control; explicit winevdm passed the same GUI route.
+    log "Starter i Wine Desktop ${DESKTOP_SIZE} via eksplicit winevdm"
     "$wine" start /exec \
-      explorer "/desktop=${DESKTOP_NAME},${DESKTOP_SIZE}" "$exe" 9>&-
+      explorer "/desktop=${DESKTOP_NAME},${DESKTOP_SIZE}" \
+      'C:\windows\system32\winevdm.exe' --app-name "$exe" "$exe" 9>&-
   fi
 }
 

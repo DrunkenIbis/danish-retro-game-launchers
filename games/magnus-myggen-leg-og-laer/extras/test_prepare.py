@@ -5,13 +5,27 @@ import struct
 import subprocess
 import tempfile
 import unittest
-from test_patch import SOURCE
-from prepare_exe import prepare
-from experimental_patch import OUTPUT_SHA256, PatchError, sha256
+SOURCE = Path(os.environ.get('MM1_TEST_SOURCE', '/home/test/magnus-myggen-leg-og-laer-reimplementation/local/original-user-test/cd/MAGNUS.EXE'))
+from prepare_exe import prepare, OUTPUT_SHA256
+from experimental_patch import PatchError, sha256
 
 HERE = Path(__file__).resolve().parent
 
 class PrepareTests(unittest.TestCase):
+    def test_existing_prepared_copy_migrates_without_touching_backup(self):
+        from experimental_patch import patch_bytes
+        from prepare_exe import prepared_baseline
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'MAGNUS.EXE'
+            raw=SOURCE.read_bytes()
+            legacy,_=patch_bytes(prepared_baseline(raw))
+            path.write_bytes(legacy)
+            backup=path.with_name('MAGNUS.EXE.original');backup.write_bytes(raw)
+            prepare(path,'0x2400')
+            self.assertEqual(sha256(path.read_bytes()),OUTPUT_SHA256)
+            self.assertEqual(backup.read_bytes(),raw)
+            self.assertEqual(prepare(path,'0x2400'),'already prepared')
+
     def test_original_backup_idempotence_and_rejection(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'MAGNUS.EXE'
@@ -58,6 +72,13 @@ class PrepareTests(unittest.TestCase):
             calls = (root/'calls').read_text()
             self.assertIn('reg add HKLM\\Software\\Wine\\Drives /v d: /d cdrom /f', calls)
             self.assertIn(str(installed)+'|0x2400|C:\\windows\\system32\\winevdm.exe --app-name C:\\MM1\\MAGNUS.EXE C:\\MM1\\MAGNUS.EXE', calls)
+            # Desktop mode must retain the explicit Win16 loader and wait owner.
+            (root/'calls').write_text('')
+            env['MM1_NO_VIRTUAL_DESKTOP'] = '0'
+            result = subprocess.run([launch], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('start /exec explorer /desktop=MagnusMyggenLegOgLaer,640x480 C:\\windows\\system32\\winevdm.exe --app-name C:\\MM1\\MAGNUS.EXE C:\\MM1\\MAGNUS.EXE', (root/'calls').read_text())
+            env.pop('MM1_NO_VIRTUAL_DESKTOP')
             # Exercise actual shared installer dispatch with a stub image lister.
             (root/'7z').write_text('#!/bin/sh\nfor p in MAGNUS.EXE MMSYS.DLL MAGNUS0.DXR MAGNUS1.DXR MMB01.DXR VFW/SETUP.EXE; do printf "Path = %s\\n" "$p"; done\n')
             (root/'7z').chmod(0o755)

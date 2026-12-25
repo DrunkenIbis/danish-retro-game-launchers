@@ -66,6 +66,16 @@ echo ran >> "$MM1_RUNTIME_DIR/runs"
         self.assertIn('mnt', (self.app/'game/seed/user.reg').read_text())
         self.assertFalse((self.app/'game/seed/dosdevices/d:').exists())
 
+    def test_packaged_desktop_default_and_explicit_direct_override(self):
+        launcher = self.recipe/'launch.sh'
+        launcher.write_text('#!/bin/bash\nprintf "%s\\n" "${MM1_NO_VIRTUAL_DESKTOP-unset}" > "$MM1_RUNTIME_DIR/window-mode"\n')
+        self.env.pop('MM1_NO_VIRTUAL_DESKTOP', None)
+        self.assertEqual(self.run_app().returncode, 0)
+        self.assertEqual((self.state/'window-mode').read_text(), '0\n')
+        self.env['MM1_NO_VIRTUAL_DESKTOP'] = '1'
+        self.assertEqual(self.run_app().returncode, 0)
+        self.assertEqual((self.state/'window-mode').read_text(), '1\n')
+
     def test_missing_bundle_fails_closed(self):
         (self.app/'usr/bin/wine32').unlink()
         result = self.run_app()

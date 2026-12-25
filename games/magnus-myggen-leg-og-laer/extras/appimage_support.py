@@ -8,7 +8,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-HASH = 'c3d4c7c7e13d2900c7668b6946bc8882fb36ad21f0ce3770e3b4ab6b27290a38'
+HASH = '8a65711e38fbc455cbe55f08c3baca1dc40623215eae3ace60dff568e7bdf420'
 FONTS = [f'LiberationSans-{style}.ttf'
          for style in ('Regular', 'Bold', 'Italic', 'BoldItalic')]
 

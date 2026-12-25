@@ -4,7 +4,8 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
-from experimental_patch import OUTPUT_SHA256, SOURCE_SHA256, PatchError, patch_bytes, require, sha256
+from experimental_patch import OUTPUT_SHA256 as LEGACY_OUTPUT_SHA256, SOURCE_SHA256, PatchError, patch_bytes, require, sha256
+from scene_transition_edit import OUTPUT_SHA256, transform as scene_transform
 
 
 def prepared_baseline(raw):
@@ -28,15 +29,21 @@ def prepare(path, heap):
         require(backup.is_file() and not backup.is_symlink(), 'patched file lacks original backup')
         prepared_baseline(backup.read_bytes())
         return 'already prepared'
-    baseline = prepared_baseline(raw)
-    output, _ = patch_bytes(baseline)
-    if os.path.lexists(backup):
-        require(not backup.is_symlink() and backup.read_bytes() == raw, 'existing backup differs')
+    if sha256(raw) == LEGACY_OUTPUT_SHA256:
+        require(backup.is_file() and not backup.is_symlink(), 'legacy file lacks original backup')
+        prepared_baseline(backup.read_bytes())
+        output = scene_transform(raw)
     else:
-        with backup.open('xb') as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
+        baseline = prepared_baseline(raw)
+        output, _ = patch_bytes(baseline)
+        output = scene_transform(output)
+        if os.path.lexists(backup):
+            require(not backup.is_symlink() and backup.read_bytes() == raw, 'existing backup differs')
+        else:
+            with backup.open('xb') as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.mm1-exe-', delete=False) as stream:

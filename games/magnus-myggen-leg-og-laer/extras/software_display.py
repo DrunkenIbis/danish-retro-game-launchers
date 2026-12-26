@@ -83,6 +83,9 @@ def run(xvfb, viewer, command):
                 presenter=subprocess.Popen([viewer,inner,str(auth)],env=outer)
                 child=subprocess.Popen(command,env=child_env,start_new_session=True)
                 while child.poll() is None and not interrupted:
+                    if presenter.poll()==75:
+                        print('MM1 force close confirmed: unsaved progress may be lost; stopping owned game.',flush=True)
+                        return 75
                     if presenter.poll() is not None or server.poll() is not None:
                         raise RuntimeError('Presentation/private display stopped before game exit')
                     time.sleep(.05)

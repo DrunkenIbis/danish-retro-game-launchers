@@ -63,6 +63,31 @@ static void release(Display *d) {
     }
     XFlush(d);
 }
+/* Native fallback stays in this event loop: no child-process/modal wait.
+ * First X preserves the game's save flow. Repeated X only offers a choice;
+ * neither a timeout nor another titlebar click can silently discard progress. */
+static Rect close_box(int width,int height) {
+    int w=width<580?width-20:560;
+    return (Rect){(width-w)/2,(height-144)/2,w,144};
+}
+static int close_choice(Rect r,int x,int y) {
+    int bw=(r.w-60)/2;
+    if(y<r.y+96 || y>=r.y+128)return 0;
+    if(x>=r.x+20 && x<r.x+20+bw)return 1;
+    if(x>=r.x+r.w-20-bw && x<r.x+r.w-20)return 2;
+    return 0;
+}
+static void close_dialog(Display *d,Window w,GC gc,Rect r) {
+    int bw=(r.w-60)/2;
+    XSetForeground(d,gc,0xeeeeee);XFillRectangle(d,w,gc,r.x,r.y,r.w,r.h);
+    XSetForeground(d,gc,0);XDrawRectangle(d,w,gc,r.x,r.y,r.w-1,r.h-1);
+    const char *lines[]={"Tvangsluk spillet?","Ikke-gemte fremskridt mistes.","Vaelg Annuller for at fortsaette."};
+    for(int n=0;n<3;n++)XDrawString(d,w,gc,r.x+20,r.y+25+20*n,lines[n],(int)strlen(lines[n]));
+    XDrawRectangle(d,w,gc,r.x+20,r.y+96,bw,32);
+    XDrawRectangle(d,w,gc,r.x+r.w-20-bw,r.y+96,bw,32);
+    XDrawString(d,w,gc,r.x+30,r.y+117,"Tvangsluk",9);
+    XDrawString(d,w,gc,r.x+r.w-10-bw,r.y+117,"Annuller",8);
+}
 int main(int argc,char **argv) {
     if(argc!=3) {fprintf(stderr,"Usage: software-view INNER_DISPLAY INNER_AUTH\n");return 2;}
     Display *outer=XOpenDisplay(NULL);
@@ -94,6 +119,7 @@ int main(int argc,char **argv) {
     XClassHint cls={"mm1-software-view","MM1SoftwareView"};XSetClassHint(outer,w,&cls);
     XSizeHints hints={0};hints.flags=PMinSize;hints.min_width=320;hints.min_height=240;XSetWMNormalHints(outer,w,&hints);
     Atom close_atom=XInternAtom(outer,"WM_DELETE_WINDOW",False);
+    Atom protocols=XInternAtom(outer,"WM_PROTOCOLS",False);
     XSetWMProtocols(outer,w,&close_atom,1);
     XSelectInput(outer,w,ExposureMask|StructureNotifyMask|PointerMotionMask|ButtonPressMask|ButtonReleaseMask|KeyPressMask|KeyReleaseMask|FocusChangeMask);
     char zero=0;XColor black={0};
@@ -101,6 +127,7 @@ int main(int argc,char **argv) {
     Cursor hidden=XCreatePixmapCursor(outer,blank,blank,&black,&black,0,0);
     XFreePixmap(outer,blank);
     int focused=0,cursor_hidden=0,last_x=-1,last_y=-1;
+    int close_requested=0,confirm_close=0,confirm_press=0,forced_exit=0;
     XMapWindow(outer,w);XFlush(outer);
     GC gc=XCreateGC(outer,w,0,NULL);
     XImage *dst=NULL;
@@ -110,6 +137,21 @@ int main(int argc,char **argv) {
         Rect r=fit(width,height);
         for(int n=0;n<256 && XPending(outer);n++) {
             XEvent e;XNextEvent(outer,&e);
+            if(confirm_close && (e.type==ButtonPress || e.type==ButtonRelease || e.type==MotionNotify || e.type==KeyPress || e.type==KeyRelease)) {
+                if(e.type==ButtonPress && e.xbutton.button==1)
+                    confirm_press=close_choice(close_box(width,height),e.xbutton.x,e.xbutton.y);
+                else if(e.type==ButtonRelease && e.xbutton.button==1) {
+                    int choice=close_choice(close_box(width,height),e.xbutton.x,e.xbutton.y);
+                    if(choice && choice==confirm_press) {
+                        if(choice==1) {forced_exit=1;running=0;}
+                        else {confirm_close=0;close_requested=0;}
+                    }
+                    confirm_press=0;
+                } else if(e.type==KeyPress && XLookupKeysym(&e.xkey,0)==XK_Escape) {
+                    confirm_close=0;close_requested=0;confirm_press=0;
+                }
+                continue;
+            }
             if(e.type==ConfigureNotify) {
                 int nw=e.xconfigure.width,nh=e.xconfigure.height;
                 if(nw<1 || nh<1 || nw>8192 || nh>8192 || (long long)nw*nh>32000000) {running=0;break;}
@@ -125,24 +167,29 @@ int main(int argc,char **argv) {
                 motion(inner,DefaultScreen(inner),x,y,0);last_x=x;last_y=y;
                 if(e.type!=MotionNotify && e.xbutton.button<256) {
                     unsigned b=e.xbutton.button;
-                    if(e.type==ButtonPress && inside) {button(inner,b,True,0);buttons[b]=1;}
+                    if(e.type==ButtonPress && inside) {close_requested=0;button(inner,b,True,0);buttons[b]=1;}
                     if(e.type==ButtonRelease && buttons[b]) {button(inner,b,False,0);buttons[b]=0;}
                 }
             } else if(e.type==KeyPress || e.type==KeyRelease) {
                 unsigned c=e.xkey.keycode;
                 if(c<256) {
                     if(e.type==KeyPress) {
+                        close_requested=0;
                         KeySym sym=XLookupKeysym(&e.xkey,0);
                         unsigned mapped=XKeysymToKeycode(inner,sym);
                         if(mapped) {key(inner,mapped,True,0);held[c]=(unsigned char)mapped;}
                     } else if(held[c]) {key(inner,held[c],False,0);held[c]=0;}
                 }
-            } else if(e.type==FocusOut) {focused=0;release(inner);}
+            } else if(e.type==FocusOut) {focused=0;confirm_press=0;release(inner);}
             else if(e.type==FocusIn) focused=1;
-            else if(e.type==ClientMessage && (Atom)e.xclient.data.l[0]==close_atom) {
-                /* Route close through the game's own confirmation/save flow. */
-                release(inner);unsigned esc=XKeysymToKeycode(inner,XK_Escape);
-                key(inner,esc,True,0);key(inner,esc,False,0);
+            else if(e.type==ClientMessage && e.xclient.window==w && e.xclient.message_type==protocols && e.xclient.format==32 && (Atom)e.xclient.data.l[0]==close_atom) {
+                release(inner);
+                if(close_requested) {confirm_close=1;confirm_press=0;}
+                else {
+                    close_requested=1;
+                    unsigned esc=XKeysymToKeycode(inner,XK_Escape);
+                    key(inner,esc,True,0);key(inner,esc,False,0);
+                }
             } else if(e.type==DestroyNotify) running=0;
         }
         XFlush(inner);
@@ -187,7 +234,7 @@ int main(int argc,char **argv) {
          * then composite at the real outer hotspot, not a quantized position.
          * Poll pointer so resize/stationary focus changes cannot leave ghosts. */
         Window root_return,child_return;int rx,ry,px,py,ix,iy;unsigned state;
-        int active=focused && XQueryPointer(outer,w,&root_return,&child_return,&rx,&ry,&px,&py,&state)
+        int active=!confirm_close && focused && XQueryPointer(outer,w,&root_return,&child_return,&rx,&ry,&px,&py,&state)
                    && point(r,px,py,&ix,&iy);
         if(active!=cursor_hidden) {
             if(active)XDefineCursor(outer,w,hidden);else XUndefineCursor(outer,w);
@@ -203,11 +250,13 @@ int main(int argc,char **argv) {
             if(!c) {fprintf(stderr,"Inner cursor image unavailable\n");XDestroyImage(src);running=0;break;}
             paint_cursor(dst,r,c,px,py);XFree(c);
         }
-        XPutImage(outer,w,gc,dst,0,0,0,0,width,height);XFlush(outer);XDestroyImage(src);
+        XPutImage(outer,w,gc,dst,0,0,0,0,width,height);
+        if(confirm_close)close_dialog(outer,w,gc,close_box(width,height));
+        XFlush(outer);XDestroyImage(src);
         struct timespec delay={0,33000000};nanosleep(&delay,NULL);
     }
     release(inner);
     if(dst) XDestroyImage(dst);
     XFreeCursor(outer,hidden);XFreeGC(outer,gc);XDestroyWindow(outer,w);XCloseDisplay(inner);XCloseDisplay(outer);dlclose(fixes);dlclose(lib);
-    return 0;
+    return forced_exit?75:0;
 }

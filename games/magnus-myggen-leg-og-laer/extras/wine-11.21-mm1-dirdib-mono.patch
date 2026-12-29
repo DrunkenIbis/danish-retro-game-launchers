@@ -1,0 +1,69 @@
+--- a/dlls/gdi.exe16/gdi.c
++++ b/dlls/gdi.exe16/gdi.c
+@@ -1197,7 +1197,23 @@
+ 
+         desc.Pitch = ((info->bmiHeader.biWidth * info->bmiHeader.biBitCount + 31) >> 3) & ~3;
+ 
+-        if (info->bmiHeader.biBitCount <= 8)
++        if (info->bmiHeader.biBitCount == 1 && info->bmiHeader.biHeight > 0 &&
++            info->bmiHeader.biCompression == BI_RGB && info->bmiHeader.biPlanes == 1)
++        {
++            unsigned int colors = info->bmiHeader.biClrUsed ? info->bmiHeader.biClrUsed : 2;
++            if (colors != 2 || info->bmiHeader.biWidth <= 0) return 0;
++            for (color = 0; color < 2; ++color)
++            {
++                palette[color].peRed = info->bmiColors[color].rgbRed;
++                palette[color].peGreen = info->bmiColors[color].rgbGreen;
++                palette[color].peBlue = info->bmiColors[color].rgbBlue;
++                palette[color].peFlags = 0;
++            }
++            desc.Format = WINE_D3DDDIFMT_MONO_BOTTOMUP;
++            desc.pColorTable = palette;
++            desc.pMemory = &info->bmiColors[2];
++        }
++        else if (info->bmiHeader.biBitCount <= 8)
+         {
+             if (info->bmiHeader.biClrUsed)
+             {
+--- a/dlls/win32u/dib.c
++++ b/dlls/win32u/dib.c
+@@ -1648,6 +1648,7 @@
+         { D3DDDIFMT_A4R4G4B4, 16, BI_BITFIELDS, 0,   0x00000f00, 0x000000f0, 0x0000000f },
+         { D3DDDIFMT_X4R4G4B4, 16, BI_BITFIELDS, 0,   0x00000f00, 0x000000f0, 0x0000000f },
+         { D3DDDIFMT_P8,       8,  BI_RGB,       256, 0x00000000, 0x00000000, 0x00000000 },
++        { WINE_D3DDDIFMT_MONO_BOTTOMUP, 1, BI_RGB, 2, 0, 0, 0 },
+         { WINE_D3DDDIFMT_P8_BOTTOMUP, 8, BI_RGB, 256, 0, 0, 0 },
+     };
+ 
+@@ -1668,10 +1669,10 @@
+         }
+     }
+     if (!format) return STATUS_INVALID_PARAMETER;
+-    if (desc->Format == WINE_D3DDDIFMT_P8_BOTTOMUP && desc->Height > INT_MAX)
++    if ((desc->Format == WINE_D3DDDIFMT_P8_BOTTOMUP || desc->Format == WINE_D3DDDIFMT_MONO_BOTTOMUP) && desc->Height > INT_MAX)
+         return STATUS_INVALID_PARAMETER;
+ 
+-    if (desc->Width > (UINT_MAX & ~3) / (format->bit_count / 8) ||
++    if ((format->bit_count == 1 ? desc->Width > INT_MAX : desc->Width > (UINT_MAX & ~3) / (format->bit_count / 8)) ||
+         !desc->Pitch || desc->Pitch < get_dib_stride( desc->Width, format->bit_count ) ||
+         !desc->Height || desc->Height > UINT_MAX / desc->Pitch) return STATUS_INVALID_PARAMETER;
+ 
+@@ -1689,7 +1690,7 @@
+ 
+     bmp->dib.dsBmih.biSize         = sizeof(bmp->dib.dsBmih);
+     bmp->dib.dsBmih.biWidth        = desc->Width;
+-    bmp->dib.dsBmih.biHeight       = desc->Format == WINE_D3DDDIFMT_P8_BOTTOMUP
++    bmp->dib.dsBmih.biHeight       = (desc->Format == WINE_D3DDDIFMT_P8_BOTTOMUP || desc->Format == WINE_D3DDDIFMT_MONO_BOTTOMUP)
+                                     ? (LONG)desc->Height : -(LONG)desc->Height;
+     bmp->dib.dsBmih.biPlanes       = 1;
+     bmp->dib.dsBmih.biBitCount     = format->bit_count;
+--- a/include/ntgdi.h
++++ b/include/ntgdi.h
+@@ -26,6 +26,7 @@
+ 
+ /* Wine-private caller-aliased bottom-up P8 DIB used by the Win16 DIB driver.
+  * Do not change the top-down meaning of the public D3DDDIFMT_P8 format. */
++#define WINE_D3DDDIFMT_MONO_BOTTOMUP ((D3DDDIFORMAT)0x7ffe0001)
+ #define WINE_D3DDDIFMT_P8_BOTTOMUP ((D3DDDIFORMAT)0x7ffe0008)
+ 
+ #ifndef W32KAPI

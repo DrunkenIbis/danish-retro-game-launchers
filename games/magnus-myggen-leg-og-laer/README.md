@@ -1,6 +1,15 @@
 # Magnus & Myggen: Leg og Lær
 
-## Current experimental working baseline — Publication-fix R2
+## Current experimental baseline: DIRDIB R3
+
+`Magnus-Myggen-Leg-og-Laer-Experimental-DIRDIB-r3-x86_64.AppImage`  
+SHA256: `8dde35a245ddbbca1d868b8e2919f771c09b05d242974986a4495c1ec5b57c6b`
+
+R3 retains R2 and adds bottom-up 1-bit DIRDIB drawing. The rebuilt Wine modules match the gameplay-tested pair. The final package, without module overlays, reached the pond bottom and collected the worm after 70 seconds. Its test harness timed out during exit; no clean exit is claimed for that run. Earlier fresh-game testing of the same pair required saving and reloading after a black background near the sandbox. This is not a full-game or portability pass. R2 is retained as rollback and builder input. Existing user saves were not migrated.
+
+See [build instructions](extras/APPIMAGE.md).
+
+## Historical baseline — Publication-fix R2
 
 The user approved `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-Close-Subtitle-Publication-fix-r2-x86_64.AppImage`, SHA256 `aeb6bf269d47d3835cee84d7301f78752304ef8f6ea43459810feca2b81feed8`. This is a working baseline, **not full acceptance or a stable release**. See [baseline status](extras/BASELINE-STATUS.md), [current build route](extras/APPIMAGE.md) and [publication recipe/evidence](extras/UPLOAD-PUBLICATION-FIX.md).
 

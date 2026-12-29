@@ -34,6 +34,8 @@ export MM1_CD_DIR="$HERE/game/cdrom" MM1_USE_LOOP_CDROM=0 MM1_CD_DRIVE=d
 export MM1_INSTALL_DIR="$WINEPREFIX/drive_c/MM1" MM1_SAVE_DIR="$WINEPREFIX/drive_c/MM1"
 export MM1_LOCK_FILE="$STATE/.mm1-launch.lock" MM1_WINE_BIN="$HERE/usr/bin/wine32"
 export WINESERVER="$HERE/usr/bin/wineserver" WINELOADER="$HERE/usr/bin/wine32" WINEARCH=win32
+# Publish completed GDI uploads for this bundled game, without changing host Wine.
+export MM1_FLUSH_GDI_UPLOAD=1
 # Keep the game at its native desktop size; do not confuse container size with scaling.
 # Direct mode remains an explicit diagnostic fallback; do not migrate user's state.
 export MM1_NO_VIRTUAL_DESKTOP="${MM1_NO_VIRTUAL_DESKTOP:-0}"

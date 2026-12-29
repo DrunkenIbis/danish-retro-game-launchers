@@ -1,12 +1,14 @@
 # Magnus & Myggen: Leg og Lær
 
-## Current experimental baseline — Cursor-fix
+## Current experimental working baseline — Publication-fix R2
 
-The preserved baseline is `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-fix-x86_64.AppImage`, SHA256 `8fc09ef171ca443e44a605b9649feb920cb80d89a702b2485e62e124f5141430`. See [baseline status](extras/BASELINE-STATUS.md), [current build route](extras/APPIMAGE.md) and [cursor acceptance](extras/CURSOR-FIX-ARTIFACT.md).
+The user approved `Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-Close-Subtitle-Publication-fix-r2-x86_64.AppImage`, SHA256 `aeb6bf269d47d3835cee84d7301f78752304ef8f6ea43459810feca2b81feed8`. This is a working baseline, **not full acceptance or a stable release**. See [baseline status](extras/BASELINE-STATUS.md), [current build route](extras/APPIMAGE.md) and [publication recipe/evidence](extras/UPLOAD-PUBLICATION-FIX.md).
 
-The original game cursor is transported through XFixes and CPU-composited with its original pixels/hotspot; no replacement artwork. Arrow, hand, help and navigation interactions were observed at normal/maximized/restored sizes. Actual scene-return clicks worked. The palette correction, game files and paired Wine runtime are unchanged; no experimental Wine patch is enabled.
+The logging-free, automatically game-scoped destination-surface publication correction retains subtitles, original CPU-composited cursors, palette/game corrections and close recovery. Independent R2 review passed. The exact package passed normal intro, bedroom Escape/No/resume, readable letter subtitles, return-bedroom Escape/No/resume and exterior Yes/NoSave/credits with natural exit0 before cleanup. This supersedes the older Subtitle-fix bedroom Escape failure on that bounded route, not every historical input defect.
 
-**Unresolved:** freezes after some play time, a Wine crash on a second ABC entry, an ABC missing-video message (filename unknown), the first outdoor scene's top colour band, and unverified normal quit. Audio, saves and full playthrough are not accepted by this baseline. This is not a stable release.
+Retain Close-fix unchanged (`e8a63ba8c13cbf7731cae0732050f4c346a87b8e81162289fddc108b9b2c255c`) as the pinned input to `subtitle_build.py`; retain Subtitle-fix (`01eeb39d22556ac1ee0b4a8ee8ca29e1577184377c2e7ced6061bb31196a0d79`) as the pinned input to `publication_build.py`. Never substitute either output as its own input.
+
+**Unresolved:** tree-hole crash, outdoor/credits palette bands, earlier freezes, second-ABC-entry Wine crash and ABC missing-video report (filename unknown). Audio, save/reload and full playthrough are not exhaustively accepted. The user reports that the second-machine run “virker ret godt” (works quite well), not exhaustive cross-machine acceptance. No artifact, desktop launcher or user state is changed by these documentation updates. The requested next video-guided walkthrough follows verified baseline publication.
 
 The previous palette-only image (`7102237c208c0433c79a0d0838a12292fa5e1cd18091b1d9fbcc7570f902bc5e`) remains a historical comparison. Its two correctly coloured ABC returns are earlier evidence, not a new stability claim. Historical sections below describe earlier preparation stages; the unchanged final EXE hash is `8a65711e38fbc455cbe55f08c3baca1dc40623215eae3ace60dff568e7bdf420`.
 

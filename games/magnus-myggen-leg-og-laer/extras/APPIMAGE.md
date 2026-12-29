@@ -1,9 +1,51 @@
 # MM1 Experimental AppImage (private owned-media build)
 
-## Current default documented route: palette + original cursor
+## Current documented working baseline: Publication-fix R2
 
-The current experimental baseline is **Cursor-fix**, not the historical raw-Wine
-image built by the command further below. See [baseline status](BASELINE-STATUS.md)
+Logging-free, automatically game-scoped destination-surface publication correction, with the subtitle correction retained.
+
+Artifact: `/home/test/Hentet/Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-Close-Subtitle-Publication-fix-r2-x86_64.AppImage`
+
+SHA256 `aeb6bf269d47d3835cee84d7301f78752304ef8f6ea43459810feca2b81feed8`.
+
+Use [UPLOAD-PUBLICATION-FIX.md](UPLOAD-PUBLICATION-FIX.md) and `publication_build.py` for the current pinned build/package recipe. Independent code review passed. This exact image passed bedroom Escape/No/resume, readable subtitles, return-bedroom Escape/No/resume and exterior normal quit through credits with exit0 before cleanup. See [baseline status](BASELINE-STATUS.md) for remaining limitations. Earlier images and saves are preserved; no commit/push performed.
+
+## Historical Subtitle-fix recipe (not the current baseline)
+
+The user explicitly approved **Subtitle-fix** as the experimental working baseline
+despite the disclosed Escape/input failure. It is not fully accepted or release-ready.
+Historical artifact: `/home/test/Hentet/Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-Close-Subtitle-fix-x86_64.AppImage`,
+SHA256 `01eeb39d22556ac1ee0b4a8ee8ca29e1577184377c2e7ced6061bb31196a0d79`.
+See [baseline status](BASELINE-STATUS.md) for open gates and
+[SUBTITLE-FIX.md](SUBTITLE-FIX.md) for the pinned Wine source/configuration,
+paired-module recipe, dependencies and tests.
+
+From the repository root, after preparing the configured Wine source/build:
+
+```sh
+python3 games/magnus-myggen-leg-og-laer/extras/subtitle_build.py rebuild \
+  --source "$WINE_SOURCE" --build "$CONFIGURED_BUILD" --work "$NEW_COMPONENT_WORK"
+python3 games/magnus-myggen-leg-og-laer/extras/subtitle_build.py package \
+  --image "$CLOSE_FIX_IMAGE" --modules "$NEW_COMPONENT_WORK" \
+  --work "$NEW_PACKAGE_WORK" --output "$NEW_SUBTITLE_FIX_IMAGE" \
+  --tool "$EXTRACTED_APPIMAGETOOL"
+```
+
+`CLOSE_FIX_IMAGE` is the retained
+`/home/test/Hentet/Magnus-Myggen-Leg-og-Laer-Experimental-Software-Scaling-Palette-Cursor-Close-fix-x86_64.AppImage`,
+SHA256 `e8a63ba8c13cbf7731cae0732050f4c346a87b8e81162289fddc108b9b2c255c`.
+It remains the immutable build INPUT, not the current working baseline. Never
+change `subtitle_build.py`'s `BASE_SHA` to the Subtitle-fix output hash or feed the
+output back into this recipe. Preserve both artifacts; choose new work/output
+paths. No rebuild or desktop launcher/state switch is required by this promotion.
+Fresh letter/sheet text and intervening navigation passed; later Escape and
+scene-exit input did not respond, ending with forced cleanup exit130, not normal
+quit. The earlier overlay normal-quit pass does not supersede that failure.
+
+## Historical cursor-stage route (not the finished current baseline)
+
+The earlier experimental baseline was **Cursor-fix**, not the historical raw-Wine
+image built by the command further below. This section retains its provenance. See [baseline status](BASELINE-STATUS.md)
 for its checksum and known failures. Do not distribute owned game media or images
 in Git. All paths below are private user-supplied inputs/outputs.
 
@@ -32,7 +74,7 @@ the seed generation. Never point builds at user saves/state.
 
 This copies the known palette-fixed runtime, compiles the current `software_view.c`,
 bundles/audits XFixes, records `CURSOR-FIX-BUILD.json` and preserves game/Wine/palette
-bytes. It is the reproducible recipe for the accepted artifact; byte-identical
+bytes. It is the historical recipe for the cursor-stage artifact; byte-identical
 compressed output across toolchains/timestamps is not promised. The existing
 Cursor-fix image was already built by this recipe; no redundant large rebuild is
 required when its embedded source and presenter match the publication source.
@@ -47,7 +89,7 @@ limited to the incremental builder. Current `prepare_exe.py` supplies the palett
 transition correction when preparing the seed. Do not run `build_palette_appimage.sh`
 on that already corrected seed: that historical migration requires the older
 prepared EXE. The from-ISO chain requires fresh runtime acceptance; the retained
-exact-runtime incremental build is the validated artifact route.
+exact-runtime incremental build described at the top is the current Publication-fix route.
 
 ## Historical base builder (not the finished current baseline)
 
